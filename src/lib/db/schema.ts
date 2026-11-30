@@ -1,4 +1,3 @@
-import { sql } from "drizzle-orm";
 import {
   boolean,
   index,
@@ -66,10 +65,8 @@ export const submissions = pgTable(
     reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
   },
   (t) => [
-    // Pro Teilnehmer und Spiel nur ein nicht abgelehntes Ergebnis
-    uniqueIndex("submissions_active_uq")
-      .on(t.participantId, t.gameId)
-      .where(sql`${t.status} <> 'rejected'`),
+    // Mehrfachteilnahme: pro Teilnehmer und Spiel sind beliebig viele Ergebnisse möglich
+    index("submissions_participant_game_idx").on(t.participantId, t.gameId),
     index("submissions_status_idx").on(t.status),
   ],
 );

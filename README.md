@@ -59,10 +59,10 @@ Schemaänderungen: `src/lib/db/schema.ts` anpassen → `npm run db:generate` →
 - Sessions: signierte JWTs in HttpOnly-/SameSite=Lax-Cookies (`Secure` in Produktion). Teilnehmer- (`mips_session`) und Admin-Session (`mips_admin`) sind vollständig getrennt; ein Passwort-Reset oder eine Sperre macht bestehende Teilnehmer-Sessions ungültig.
 - Alle `/api/admin/*`-Routen prüfen serverseitig die Admin-Session. Rangliste und Siegerehrung liefern ohne Veröffentlichung/Freigabe `403` – auch bei direktem API-Aufruf.
 - Rate-Limiting (Datenbank-gestützt) für Registrierung, Login, Admin-Login und Passwort-Reset.
-- Eingaben werden mit Zod validiert, Datenbankzugriffe laufen über parametrisierte Drizzle-Queries. Benutzernamen sind per Unique-Index auf der kleingeschriebenen Spalte `username_lower` eindeutig, doppelte Ergebnisse (Teilnehmer + Spiel) per partiellem Unique-Index verhindert.
+- Eingaben werden mit Zod validiert, Datenbankzugriffe laufen über parametrisierte Drizzle-Queries. Benutzernamen sind per Unique-Index auf der kleingeschriebenen Spalte `username_lower` eindeutig. Doppelklicks beim Einreichen werden serverseitig abgefangen.
 - Änderungen an Ergebnissen werden in `submission_log` protokolliert.
 
-Fachliche Annahme: Pro Teilnehmer und Spiel ist ein (nicht abgelehntes) Ergebnis möglich. Wird ein Spiel in mehreren Runden gespielt, legt man dafür mehrere Spiele an (z. B. „Activity Runde 1“).
+Mehrfachteilnahme: Teilnehmer können an jedem Spiel beliebig oft teilnehmen (z. B. mehrere Runden Activity). Jede bestätigte Runde zählt einzeln. Nur ein identisches Ergebnis innerhalb von 60 Sekunden wird als versehentlicher Doppelklick abgewiesen.
 
 ## Tests
 

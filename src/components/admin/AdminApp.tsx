@@ -189,7 +189,11 @@ function StandingsTab() {
               <tr key={r.id} style={r.blocked ? { opacity: .5 } : undefined}>
                 <td>{r.rank}</td><td><strong>{r.username}</strong>{r.blocked && " (gesperrt)"}</td>
                 <td className="pts">{r.total}</td><td>{r.played}</td><td>{r.pending}</td><td>{r.rejected}</td>
-                {games.data?.map((g) => { const x = r.results.find((y) => y.gameId === g.id); return <td key={g.id}>{x ? `${x.points} (${PLACEMENT_LABEL[x.placement]})` : "–"}</td>; })}
+                {games.data?.map((g) => {
+                  const xs = r.results.filter((y) => y.gameId === g.id);
+                  const sum = xs.reduce((a, y) => a + y.points, 0);
+                  return <td key={g.id}>{xs.length ? `${sum}${xs.length > 1 ? ` (${xs.length}×)` : ""}` : "–"}</td>;
+                })}
               </tr>
             ))}
             {!rows.length && <tr><td colSpan={6} className="muted">Noch keine Teilnehmer.</td></tr>}

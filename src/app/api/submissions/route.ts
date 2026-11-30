@@ -1,8 +1,8 @@
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, gt } from "drizzle-orm";
 import { requireParticipant } from "@/lib/auth";
 import { db, games, submissionLog, submissions } from "@/lib/db";
 import { pointsFor } from "@/lib/domain";
-import { ApiError, body, handle, isUniqueViolation, json } from "@/lib/http";
+import { ApiError, body, handle, json } from "@/lib/http";
 import { rateLimit } from "@/lib/ratelimit";
 import { submissionCreateSchema } from "@/lib/schemas";
 
@@ -42,23 +42,33 @@ export function POST(req: Request) {
       throw new ApiError(400, "Diese Platzierung gibt es für dieses Spiel nicht.");
     }
 
-    try {
-      const [s] = await db()
-        .insert(submissions)
-        .values({ participantId: p.id, gameId: game.id, placement: input.placement, status: "pending" })
-        .returning();
-      await db().insert(submissionLog).values({
-        submissionId: s.id,
-        action: "submitted",
-        actor: `participant:${p.id}`,
-        after: { placement: s.placement, status: s.status, gameId: s.gameId },
-      });
-      return json({ id: s.id, status: s.status }, 201);
-    } catch (e) {
-      if (isUniqueViolation(e)) {
-        throw new ApiError(409, "Für dieses Spiel hast du bereits ein Ergebnis eingereicht.");
-      }
-      throw e;
-    }
+    // Mehrfachteilnahme ist erlaubt. Nur ein identisches Ergebnis innerhalb von 60 s
+    // (versehentlicher Doppelklick) wird abgewiesen.
+    const since = new Date(Date.now() - 60_000);
+    const [dup] = await db()
+      .select({ id: submissions.id })
+      .from(submissions)
+      .where(
+        and(
+          eq(submissions.participantId, p.id),
+          eq(submissions.gameId, game.id),
+          eq(submissions.placement, input.placement),
+          gt(submissions.createdAt, since),
+        ),
+      )
+      .limit(1);
+    if (dup) throw new ApiError(409, "Dieses Ergebnis hast du gerade eben schon eingereicht.");
+
+    const [s] = await db()
+      .insert(submissions)
+      .values({ participantId: p.id, gameId: game.id, placement: input.placement, status: "pending" })
+      .returning();
+    await db().insert(submissionLog).values({
+      submissionId: s.id,
+      action: "submitted",
+      actor: `participant:${p.id}`,
+      after: { placement: s.placement, status: s.status, gameId: s.gameId },
+    });
+    return json({ id: s.id, status: s.status }, 201);
   });
 }

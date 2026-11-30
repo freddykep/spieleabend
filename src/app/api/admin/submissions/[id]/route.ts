@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requireAdmin } from "@/lib/auth";
 import { db, games, submissionLog, submissions } from "@/lib/db";
 import { pointsFor } from "@/lib/domain";
-import { ApiError, body, handle, isUniqueViolation, json } from "@/lib/http";
+import { ApiError, body, handle, json } from "@/lib/http";
 import { submissionPatchSchema } from "@/lib/schemas";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -37,30 +37,23 @@ export function PATCH(req: Request, { params }: Ctx) {
     const pts = pointsFor(game, next.placement);
     if (pts === null) throw new ApiError(400, "Diese Platzierung gibt es für dieses Spiel nicht.");
 
-    try {
-      const [updated] = await db()
-        .update(submissions)
-        .set({
-          ...next,
-          points: next.status === "confirmed" ? pts : null,
-          reviewedAt: next.status === "pending" ? null : new Date(),
-        })
-        .where(eq(submissions.id, id))
-        .returning();
-      await db().insert(submissionLog).values({
-        submissionId: id,
-        action: input.status && input.status !== old.status ? `status:${input.status}` : "edited",
-        actor: "admin",
-        before: snapshot(old),
-        after: snapshot(updated),
-      });
-      return json(updated);
-    } catch (e) {
-      if (isUniqueViolation(e)) {
-        throw new ApiError(409, "Für diese Kombination aus Teilnehmer und Spiel gibt es bereits ein Ergebnis.");
-      }
-      throw e;
-    }
+    const [updated] = await db()
+      .update(submissions)
+      .set({
+        ...next,
+        points: next.status === "confirmed" ? pts : null,
+        reviewedAt: next.status === "pending" ? null : new Date(),
+      })
+      .where(eq(submissions.id, id))
+      .returning();
+    await db().insert(submissionLog).values({
+      submissionId: id,
+      action: input.status && input.status !== old.status ? `status:${input.status}` : "edited",
+      actor: "admin",
+      before: snapshot(old),
+      after: snapshot(updated),
+    });
+    return json(updated);
   });
 }
 

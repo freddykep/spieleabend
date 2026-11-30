@@ -106,6 +106,8 @@ function Home({ me, reload }: { me: Me & { user: NonNullable<Me["user"]> }; relo
 }
 
 function SubmitFlow({ subs, onSubmitted }: { subs: Sub[]; onSubmitted: () => void }) {
+  const countByGame = new Map<string, number>();
+  for (const s of subs) if (s.status !== "rejected") countByGame.set(s.gameId, (countByGame.get(s.gameId) ?? 0) + 1);
   const games = useApi<GameOpt[]>("/api/games", 30000);
   const [gameId, setGameId] = useState<string | null>(null);
   const [placement, setPlacement] = useState<string | null>(null);
@@ -113,7 +115,6 @@ function SubmitFlow({ subs, onSubmitted }: { subs: Sub[]; onSubmitted: () => voi
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const taken = new Set(subs.filter((s) => s.status !== "rejected").map((s) => s.gameId));
   const game = games.data?.find((g) => g.id === gameId);
 
   async function send() {
@@ -137,16 +138,16 @@ function SubmitFlow({ subs, onSubmitted }: { subs: Sub[]; onSubmitted: () => voi
         <h2>1 · Spiel auswählen</h2>
         <div className="game-grid">
           {games.data.map((g) => (
-            <button key={g.id} className={`game-tile${gameId === g.id ? " selected" : ""}${taken.has(g.id) ? " done" : ""}`} onClick={() => { setGameId(g.id); setPlacement(null); setErr(""); }}>
+            <button key={g.id} className={`game-tile${gameId === g.id ? " selected" : ""}`} onClick={() => { setGameId(g.id); setPlacement(null); setErr(""); }}>
               <span className="ic">{g.icon || "🎲"}</span>
               {g.name}
-              {taken.has(g.id) && <span className="muted">bereits eingereicht</span>}
+              {(countByGame.get(g.id) ?? 0) > 0 && <span className="muted">{countByGame.get(g.id)}× gespielt</span>}
             </button>
           ))}
         </div>
         {game?.description && <p className="muted" style={{ margin: 0 }}>{game.description}</p>}
       </div>
-      {game && !taken.has(game.id) && (
+      {game && (
         <div className="card stack">
           <h2>2 · Dein Ergebnis</h2>
           <div className="opt-list">
@@ -160,7 +161,6 @@ function SubmitFlow({ subs, onSubmitted }: { subs: Sub[]; onSubmitted: () => voi
           <button className="btn block" disabled={!placement || busy} onClick={send}>{busy ? "Wird gesendet …" : "3 · Ergebnis einreichen"}</button>
         </div>
       )}
-      {game && taken.has(game.id) && <div className="alert ok">Für dieses Spiel hast du schon ein Ergebnis eingereicht.</div>}
     </div>
   );
 }
