@@ -5,7 +5,7 @@ import * as schema from "./schema";
 let instance: ReturnType<typeof create> | null = null;
 
 function create() {
-  const url = process.env.DATABASE_URL;
+  const url = process.env.DATABASE_URL ?? process.env.POSTGRES_URL;
   if (!url) throw new Error("DATABASE_URL ist nicht gesetzt.");
   // Nur für lokale Entwicklung/Tests mit einem Neon-HTTP-Proxy (z. B. local-neon-http-proxy).
   if (process.env.NEON_HTTP_ENDPOINT && process.env.NODE_ENV !== "production") {
