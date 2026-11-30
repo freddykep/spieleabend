@@ -1,0 +1,64 @@
+import { desc, eq } from "drizzle-orm";
+import { requireParticipant } from "@/lib/auth";
+import { db, games, submissionLog, submissions } from "@/lib/db";
+import { pointsFor } from "@/lib/domain";
+import { ApiError, body, handle, isUniqueViolation, json } from "@/lib/http";
+import { rateLimit } from "@/lib/ratelimit";
+import { submissionCreateSchema } from "@/lib/schemas";
+
+/** Eigene Einreichungen des angemeldeten Teilnehmers. */
+export function GET() {
+  return handle(async () => {
+    const p = await requireParticipant();
+    const rows = await db()
+      .select({
+        id: submissions.id,
+        gameId: submissions.gameId,
+        game: games.name,
+        icon: games.icon,
+        placement: submissions.placement,
+        status: submissions.status,
+        points: submissions.points,
+        createdAt: submissions.createdAt,
+      })
+      .from(submissions)
+      .innerJoin(games, eq(games.id, submissions.gameId))
+      .where(eq(submissions.participantId, p.id))
+      .orderBy(desc(submissions.createdAt));
+    return json(rows);
+  });
+}
+
+/** Neues Ergebnis einreichen: landet immer zunächst als „ausstehend“. */
+export function POST(req: Request) {
+  return handle(async () => {
+    const p = await requireParticipant();
+    await rateLimit(`submit:${p.id}`, 30, 600);
+    const input = await body(req, submissionCreateSchema);
+
+    const [game] = await db().select().from(games).where(eq(games.id, input.gameId)).limit(1);
+    if (!game || !game.active) throw new ApiError(404, "Dieses Spiel ist nicht verfügbar.");
+    if (pointsFor(game, input.placement) === null) {
+      throw new ApiError(400, "Diese Platzierung gibt es für dieses Spiel nicht.");
+    }
+
+    try {
+      const [s] = await db()
+        .insert(submissions)
+        .values({ participantId: p.id, gameId: game.id, placement: input.placement, status: "pending" })
+        .returning();
+      await db().insert(submissionLog).values({
+        submissionId: s.id,
+        action: "submitted",
+        actor: `participant:${p.id}`,
+        after: { placement: s.placement, status: s.status, gameId: s.gameId },
+      });
+      return json({ id: s.id, status: s.status }, 201);
+    } catch (e) {
+      if (isUniqueViolation(e)) {
+        throw new ApiError(409, "Für dieses Spiel hast du bereits ein Ergebnis eingereicht.");
+      }
+      throw e;
+    }
+  });
+}
