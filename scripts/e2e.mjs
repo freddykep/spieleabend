@@ -78,6 +78,7 @@ ok(r.status === 401, "Spieleliste nur angemeldet");
 // ── Einreichen ──
 r = await alice.call("GET", "/api/games");
 ok(r.status === 200 && r.body.find((g) => g.id === activity.id)?.options.length === 2, "Angebotene Platzierungen folgen der Spielkonfiguration");
+ok(!JSON.stringify(r.body).includes("points"), "Spieleliste enthält keine Punktewerte für Teilnehmer");
 r = await alice.call("POST", "/api/submissions", { gameId: activity.id, placement: "second" });
 ok(r.status === 400, "Nicht angebotene Platzierung wird abgelehnt");
 r = await alice.call("POST", "/api/submissions", { gameId: hitster.id, placement: "first" });
@@ -126,6 +127,9 @@ ok(r.body?.published === true, "Veröffentlichung aktiviert");
 r = await alice.call("GET", "/api/leaderboard");
 ok(r.status === 200 && r.body[0].username === A && r.body[0].total === 10, "Rangliste nach Veröffentlichung sichtbar");
 ok(!JSON.stringify(r.body).includes('"id"') && !JSON.stringify(r.body).includes("passwordHash"), "Rangliste leakt keine IDs/Hashes");
+ok(r.body[0].results.length > 0 && r.body[0].results.every((x) => !("points" in x)), "Rangliste zeigt pro Spiel nur die Platzierung, keine Punktewerte");
+const mine = await alice.call("GET", "/api/submissions");
+ok(mine.body.length > 0 && mine.body.every((x) => !("points" in x)), "Eigene Einreichungen enthalten keine Punktewerte");
 r = await anon.call("GET", "/api/leaderboard");
 ok(r.status === 401, "Rangliste nur für angemeldete Teilnehmer");
 await admin.call("PATCH", "/api/admin/settings", { published: false });

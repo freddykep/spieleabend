@@ -7,7 +7,7 @@ export type PublicRow = {
   username: string;
   total: number;
   played: number;
-  results: { game: string; icon: string | null; placement: string; points: number }[];
+  results: { game: string; icon: string | null; placement: string }[];
 };
 
 export function Leaderboard({ rows, me }: { rows: PublicRow[]; me?: string }) {
@@ -38,8 +38,8 @@ export function Leaderboard({ rows, me }: { rows: PublicRow[]; me?: string }) {
               ) : (
                 r.results.map((x, i) => (
                   <div key={i} className="row between" style={{ padding: ".2rem 0" }}>
-                    <span>{x.icon} {x.game} · <span className="muted">{PLACEMENT_LABEL[x.placement]}</span></span>
-                    <strong className="pts">+{x.points}</strong>
+                    <span>{x.icon} {x.game}</span>
+                    <span className="muted">{PLACEMENT_LABEL[x.placement]}</span>
                   </div>
                 ))
               )}

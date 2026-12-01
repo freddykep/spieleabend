@@ -18,7 +18,6 @@ export function GET() {
         icon: games.icon,
         placement: submissions.placement,
         status: submissions.status,
-        points: submissions.points,
         createdAt: submissions.createdAt,
       })
       .from(submissions)

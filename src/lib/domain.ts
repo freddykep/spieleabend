@@ -116,7 +116,8 @@ export async function getPublicStandings() {
     username,
     total,
     played,
-    results: results.map((x) => ({ game: x.game, icon: x.icon, placement: x.placement, points: x.points })),
+    // Nur Spiel und Platzierung: die Punktewerte pro Spiel/Platzierung bleiben intern.
+    results: results.map((x) => ({ game: x.game, icon: x.icon, placement: x.placement })),
   }));
 }
 

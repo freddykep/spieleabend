@@ -1,7 +1,7 @@
 import { asc, eq } from "drizzle-orm";
 import { requireParticipant } from "@/lib/auth";
 import { db, games } from "@/lib/db";
-import { offeredPlacements, PLACEMENT_LABEL, pointsFor } from "@/lib/domain";
+import { offeredPlacements, PLACEMENT_LABEL } from "@/lib/domain";
 import { handle, json } from "@/lib/http";
 
 export function GET() {
@@ -14,7 +14,8 @@ export function GET() {
         name: g.name,
         description: g.description,
         icon: g.icon,
-        options: offeredPlacements(g).map((p) => ({ placement: p, label: PLACEMENT_LABEL[p], points: pointsFor(g, p) })),
+        // Bewusst ohne Punktewerte: Teilnehmer sehen nicht, was welche Platzierung wert ist.
+        options: offeredPlacements(g).map((p) => ({ placement: p, label: PLACEMENT_LABEL[p] })),
       })),
     );
   });

@@ -6,8 +6,8 @@ import { Leaderboard, type PublicRow } from "./Leaderboard";
 import { Logo } from "./Logo";
 
 type Me = { user: { id: string; username: string; points: number } | null; published: boolean; ceremony: boolean };
-type GameOpt = { id: string; name: string; description: string; icon: string | null; options: { placement: string; label: string; points: number }[] };
-type Sub = { id: string; gameId: string; game: string; icon: string | null; placement: string; status: string; points: number | null; createdAt: string };
+type GameOpt = { id: string; name: string; description: string; icon: string | null; options: { placement: string; label: string }[] };
+type Sub = { id: string; gameId: string; game: string; icon: string | null; placement: string; status: string; createdAt: string };
 
 export function ParticipantApp() {
   const me = useApi<Me>("/api/auth/me", 20000);
@@ -153,7 +153,7 @@ function SubmitFlow({ subs, onSubmitted }: { subs: Sub[]; onSubmitted: () => voi
           <div className="opt-list">
             {game.options.map((o) => (
               <button key={o.placement} className={`opt${placement === o.placement ? " selected" : ""}`} onClick={() => setPlacement(o.placement)}>
-                <span>{o.label}</span><span className="pts">{o.points} Punkte</span>
+                <span>{o.label}</span>
               </button>
             ))}
           </div>
@@ -177,7 +177,6 @@ function MySubmissions({ subs }: { subs: Sub[] }) {
           </div>
           <div style={{ textAlign: "right" }}>
             <span className={`pill ${s.status}`}>{STATUS_LABEL[s.status]}</span>
-            {s.status === "confirmed" && <div className="pts">+{s.points} Punkte</div>}
           </div>
         </div>
       ))}
