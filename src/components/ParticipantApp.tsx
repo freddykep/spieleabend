@@ -5,9 +5,9 @@ import { api, STATUS_LABEL, PLACEMENT_LABEL, useApi } from "@/lib/client";
 import { Leaderboard, type PublicRow } from "./Leaderboard";
 import { Logo } from "./Logo";
 
-type Me = { user: { id: string; username: string; points: number } | null; published: boolean; ceremony: boolean };
+type Me = { user: { id: string; username: string; points?: number } | null; published: boolean; ceremony: boolean };
 type GameOpt = { id: string; name: string; description: string; icon: string | null; options: { placement: string; label: string }[] };
-type Sub = { id: string; gameId: string; game: string; icon: string | null; placement: string; status: string; createdAt: string };
+type Sub = { id: string; gameId: string; game: string; icon: string | null; placement: string; status: string; points?: number | null; createdAt: string };
 
 export function ParticipantApp() {
   const me = useApi<Me>("/api/auth/me", 20000);
@@ -88,7 +88,8 @@ function Home({ me, reload }: { me: Me & { user: NonNullable<Me["user"]> }; relo
       <main className="container stack">
         <section className="hero">
           <div className="muted" style={{ color: "var(--pink)" }}>Dein Punktestand</div>
-          <div className="big">{me.user.points}</div>
+          <div className="big">{me.user.points ?? "–"}</div>
+          {me.user.points === undefined && <div style={{ opacity: .85 }}>Deine Punkte werden mit der Veröffentlichung der Rangliste sichtbar.</div>}
           <div style={{ opacity: .85 }}>{pending > 0 ? `${pending} Ergebnis${pending === 1 ? "" : "se"} warten auf Bestätigung` : "Viel Erfolg heute Abend!"}</div>
         </section>
         {me.ceremony && <Link className="btn secondary" href="/siegerehrung">🏆 Zur Siegerehrung</Link>}
@@ -177,6 +178,7 @@ function MySubmissions({ subs }: { subs: Sub[] }) {
           </div>
           <div style={{ textAlign: "right" }}>
             <span className={`pill ${s.status}`}>{STATUS_LABEL[s.status]}</span>
+            {s.status === "confirmed" && typeof s.points === "number" && <div className="pts">+{s.points} Punkte</div>}
           </div>
         </div>
       ))}

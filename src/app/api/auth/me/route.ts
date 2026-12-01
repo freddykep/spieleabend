@@ -9,8 +9,12 @@ export function GET() {
     const p = await getParticipant();
     const settings = await getSettings();
     if (!p) return json({ user: null, published: settings.published, ceremony: settings.ceremony });
-    const mine = await db().select().from(submissions).where(eq(submissions.participantId, p.id));
-    const points = mine.filter((s) => s.status === "confirmed").reduce((a, s) => a + (s.points ?? 0), 0);
+    // Punkte erst nach Veröffentlichung der Rangliste sichtbar.
+    let points: number | undefined;
+    if (settings.published) {
+      const mine = await db().select().from(submissions).where(eq(submissions.participantId, p.id));
+      points = mine.filter((s) => s.status === "confirmed").reduce((a, s) => a + (s.points ?? 0), 0);
+    }
     return json({
       user: { id: p.id, username: p.username, points },
       published: settings.published,

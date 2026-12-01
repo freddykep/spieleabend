@@ -92,7 +92,9 @@ const subA2 = r.body.id;
 r = await bob.call("POST", "/api/submissions", { gameId: hitster.id, placement: "second" });
 const subB = r.body.id;
 r = await alice.call("GET", "/api/auth/me");
-ok(r.body.user.points === 0, "Ausstehende Ergebnisse zählen nicht");
+ok(r.body.user.points === undefined, "Punktestand ist vor Veröffentlichung nicht abrufbar");
+r = await alice.call("GET", "/api/submissions");
+ok(r.body.length > 0 && r.body.every((x) => !("points" in x)), "Einreichungen enthalten vor Veröffentlichung keine Punkte");
 
 // ── Sichtbarkeit vor Veröffentlichung ──
 r = await alice.call("GET", "/api/leaderboard");
@@ -127,9 +129,13 @@ ok(r.body?.published === true, "Veröffentlichung aktiviert");
 r = await alice.call("GET", "/api/leaderboard");
 ok(r.status === 200 && r.body[0].username === A && r.body[0].total === 10, "Rangliste nach Veröffentlichung sichtbar");
 ok(!JSON.stringify(r.body).includes('"id"') && !JSON.stringify(r.body).includes("passwordHash"), "Rangliste leakt keine IDs/Hashes");
-ok(r.body[0].results.length > 0 && r.body[0].results.every((x) => !("points" in x)), "Rangliste zeigt pro Spiel nur die Platzierung, keine Punktewerte");
+ok(r.body[0].results.length > 0 && r.body[0].results.every((x) => typeof x.points === "number"), "Nach Veröffentlichung zeigt die Rangliste Punkte je Spiel");
 const mine = await alice.call("GET", "/api/submissions");
-ok(mine.body.length > 0 && mine.body.every((x) => !("points" in x)), "Eigene Einreichungen enthalten keine Punktewerte");
+ok(mine.body.some((x) => x.status === "confirmed" && typeof x.points === "number"), "Nach Veröffentlichung sehen Teilnehmer ihre Punkte je Ergebnis");
+const meNow = await alice.call("GET", "/api/auth/me");
+ok(meNow.body.user.points === 10, "Nach Veröffentlichung ist der persönliche Punktestand sichtbar (10)");
+const gl = await alice.call("GET", "/api/games");
+ok(!JSON.stringify(gl.body).includes("points"), "Spieleliste zeigt auch nach Veröffentlichung keine Punktewerte je Platzierung");
 r = await anon.call("GET", "/api/leaderboard");
 ok(r.status === 401, "Rangliste nur für angemeldete Teilnehmer");
 await admin.call("PATCH", "/api/admin/settings", { published: false });
@@ -162,7 +168,8 @@ ok(r.status === 401, "Altes Passwort ist ungültig");
 r = await alice.call("POST", "/api/auth/login", { username: A.toLowerCase(), password: "newsecret" });
 ok(r.status === 200 && r.body.username === A, "Login mit neuem Passwort (Groß-/Kleinschreibung egal)");
 r = await alice.call("GET", "/api/auth/me");
-ok(r.body.user.points === 10, "Punkte bleiben nach Reset erhalten");
+const kept = (await admin.call("GET", "/api/admin/standings")).body.find((s) => s.username === A);
+ok(r.body.user?.username === A && kept.total === 10, "Konto und Punkte bleiben nach Reset erhalten");
 // Fehlversuche begrenzen den Code
 r = await admin.call("POST", `/api/admin/participants/${aliceId}/reset`);
 const code2 = r.body.code; const bad = code2 === "123456" ? "654321" : "123456";

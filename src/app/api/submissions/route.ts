@@ -1,7 +1,7 @@
 import { and, desc, eq, gt } from "drizzle-orm";
 import { requireParticipant } from "@/lib/auth";
 import { db, games, submissionLog, submissions } from "@/lib/db";
-import { pointsFor } from "@/lib/domain";
+import { getSettings, pointsFor } from "@/lib/domain";
 import { ApiError, body, handle, json } from "@/lib/http";
 import { rateLimit } from "@/lib/ratelimit";
 import { submissionCreateSchema } from "@/lib/schemas";
@@ -10,6 +10,7 @@ import { submissionCreateSchema } from "@/lib/schemas";
 export function GET() {
   return handle(async () => {
     const p = await requireParticipant();
+    const { published } = await getSettings();
     const rows = await db()
       .select({
         id: submissions.id,
@@ -18,13 +19,15 @@ export function GET() {
         icon: games.icon,
         placement: submissions.placement,
         status: submissions.status,
+        points: submissions.points,
         createdAt: submissions.createdAt,
       })
       .from(submissions)
       .innerJoin(games, eq(games.id, submissions.gameId))
       .where(eq(submissions.participantId, p.id))
       .orderBy(desc(submissions.createdAt));
-    return json(rows);
+    // Punkte pro Ergebnis erst nach Veröffentlichung der Rangliste ausliefern.
+    return json(published ? rows : rows.map(({ points: _points, ...rest }) => rest));
   });
 }
 
